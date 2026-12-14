@@ -21,15 +21,16 @@ export function Requests() {
     queryKey: ["requests"],
     queryFn: () => api.get("/asset-requests").then((r) => r.data.requests),
   });
-  const create = useMutation({
-    mutationFn: () =>
-      kind === "ASSET"
-        ? api.post("/asset-requests", { item, justification })
-        : api.post("/access-requests", {
-            applicationId: item,
-            accessLevel: level,
-            justification,
-          }),
+  const create = useMutation<unknown, Error, void>({
+    mutationFn: async () => {
+      if (kind === "ASSET")
+        return api.post("/asset-requests", { item, justification });
+      return api.post("/access-requests", {
+        applicationId: item,
+        accessLevel: level,
+        justification,
+      });
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["requests"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });

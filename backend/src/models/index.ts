@@ -161,19 +161,38 @@ const auditSchema = new Schema(
   },
   opts,
 );
-export const User = mongoose.models.User || mongoose.model("User", userSchema);
-export const Ticket =
-  mongoose.models.Ticket || mongoose.model("Ticket", ticketSchema);
-export const Asset =
-  mongoose.models.Asset || mongoose.model("Asset", assetSchema);
-export const ServiceRequest =
-  mongoose.models.ServiceRequest ||
-  mongoose.model("ServiceRequest", requestSchema);
-export const Application =
-  mongoose.models.Application || mongoose.model("Application", appSchema);
-export const Notification =
-  mongoose.models.Notification ||
-  mongoose.model("Notification", notificationSchema);
-export const AuditLog =
-  mongoose.models.AuditLog || mongoose.model("AuditLog", auditSchema);
+export type UserDocument = InferSchemaType<typeof userSchema> & mongoose.Document;
+export type TicketDocument = InferSchemaType<typeof ticketSchema> & mongoose.Document;
+export type AssetDocument = InferSchemaType<typeof assetSchema> & mongoose.Document;
+export type ServiceRequestDocument =
+  InferSchemaType<typeof requestSchema> & mongoose.Document;
+export type ApplicationDocument =
+  InferSchemaType<typeof appSchema> & mongoose.Document;
+export type NotificationDocument =
+  InferSchemaType<typeof notificationSchema> & mongoose.Document;
+export type AuditLogDocument =
+  InferSchemaType<typeof auditSchema> & mongoose.Document;
+
+export const User: mongoose.Model<UserDocument> =
+  (mongoose.models.User as mongoose.Model<UserDocument> | undefined) ??
+  mongoose.model<UserDocument>("User", userSchema);
+export const Ticket: mongoose.Model<TicketDocument> =
+  (mongoose.models.Ticket as mongoose.Model<TicketDocument> | undefined) ??
+  mongoose.model<TicketDocument>("Ticket", ticketSchema);
+export const Asset: mongoose.Model<AssetDocument> =
+  (mongoose.models.Asset as mongoose.Model<AssetDocument> | undefined) ??
+  mongoose.model<AssetDocument>("Asset", assetSchema);
+export const ServiceRequest: mongoose.Model<ServiceRequestDocument> =
+  (mongoose.models.ServiceRequest as
+    | mongoose.Model<ServiceRequestDocument>
+    | undefined) ?? mongoose.model<ServiceRequestDocument>("ServiceRequest", requestSchema);
+export const Application: mongoose.Model<ApplicationDocument> =
+  (mongoose.models.Application as mongoose.Model<ApplicationDocument> | undefined) ??
+  mongoose.model<ApplicationDocument>("Application", appSchema);
+export const Notification: mongoose.Model<NotificationDocument> =
+  (mongoose.models.Notification as mongoose.Model<NotificationDocument> | undefined) ??
+  mongoose.model<NotificationDocument>("Notification", notificationSchema);
+export const AuditLog: mongoose.Model<AuditLogDocument> =
+  (mongoose.models.AuditLog as mongoose.Model<AuditLogDocument> | undefined) ??
+  mongoose.model<AuditLogDocument>("AuditLog", auditSchema);
 export type UserRole = "ADMIN" | "MANAGER" | "EMPLOYEE" | "IT_SUPPORT";
