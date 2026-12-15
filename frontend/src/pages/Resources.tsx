@@ -315,6 +315,10 @@ export function Assets() {
 export function Applications() {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const isItSupport = user?.role === "IT_SUPPORT";
+  const hideCatalog = ["ADMIN", "IT_SUPPORT"].includes(
+    user?.role || "",
+  );
   const [searchParams] = useSearchParams();
   const { data: fulfillment } = useQuery({
     queryKey: ["fulfillment"],
@@ -328,6 +332,7 @@ export function Applications() {
   const { data, isLoading } = useQuery({
     queryKey: ["applications"],
     queryFn: () => api.get("/applications").then((r) => r.data.applications),
+    enabled: !hideCatalog,
   });
   const [search, setSearch] = useState(() => searchParams.get("search") || "");
   useEffect(() => setSearch(searchParams.get("search") || ""), [searchParams]);
@@ -339,21 +344,36 @@ export function Applications() {
   );
   return (
     <>
-      <PageHeader
-        eyebrow="APPLICATION CATALOG"
-        title="Applications"
-        description="Explore the tools available across your organization."
-      />
-      <div className="toolbar">
-        <SearchBox
-          value={search}
-          onChange={setSearch}
-          placeholder="Search applications…"
+      {isItSupport ? (
+        <PageHeader
+          eyebrow="APPLICATIONS"
+          title="Access Provisioning Queue"
+          description="Provision approved application access requests."
         />
-        <span className="result-count">{list.length} applications</span>
-      </div>
-      {["ADMIN", "IT_SUPPORT"].includes(user?.role || "") &&
-        fulfillment?.requests?.some((r: any) => r.kind === "ACCESS") && (
+      ) : hideCatalog ? (
+        <PageHeader
+          eyebrow="APPLICATIONS"
+          title="Access Provisioning Queue"
+          description="Provision approved application access requests."
+        />
+      ) : (
+        <>
+          <PageHeader
+            eyebrow="APPLICATION CATALOG"
+            title="Applications"
+            description="Explore the tools available across your organization."
+          />
+          <div className="toolbar">
+            <SearchBox
+              value={search}
+              onChange={setSearch}
+              placeholder="Search applications…"
+            />
+            <span className="result-count">{list.length} applications</span>
+          </div>
+        </>
+      )}
+      {["ADMIN", "IT_SUPPORT"].includes(user?.role || "") && (
           <section className="panel fulfillment-panel">
             <div className="panel-heading">
               <div>
@@ -361,13 +381,14 @@ export function Applications() {
                 <p>Record manual provisioning for approved access requests.</p>
               </div>
             </div>
-            {fulfillment.requests
-              .filter((r: any) => r.kind === "ACCESS")
+            {fulfillment?.requests
+              ?.filter((r: any) => r.kind === "ACCESS")
               .map((r: any) => (
                 <div className="fulfillment-row" key={r._id}>
                   <div>
                     <b>
-                      {r.item} · {r.accessLevel}
+                      {r.item}
+                      {r.accessLevel ? ` · ${r.accessLevel}` : ""}
                     </b>
                     <small>
                       {r.requestNumber} · {r.requester?.name}
@@ -381,9 +402,14 @@ export function Applications() {
                   </Button>
                 </div>
               ))}
+            {!fulfillment?.requests?.some((r: any) => r.kind === "ACCESS") && (
+              <div className="fulfillment-empty">
+                <Empty title="No access requests awaiting provisioning" />
+              </div>
+            )}
           </section>
-        )}
-      <div className="application-grid">
+      )}
+      {!hideCatalog && <div className="application-grid">
         {list.map((a: any, i: number) => (
           <div className="panel app-card" key={a._id}>
             <div className={`app-logo app-logo-${i % 4}`}>
@@ -414,7 +440,7 @@ export function Applications() {
             <Empty title="No applications found" />
           </div>
         )}
-      </div>
+      </div>}
     </>
   );
 }
