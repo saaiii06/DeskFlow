@@ -1,4 +1,34 @@
 import { Notification, AuditLog } from "../models/index.js";
+import type { NextFunction, Response } from "express";
+import type { AuthRequest } from "../middleware/auth.js";
+
+export const safeUser = (u: {
+  id?: string;
+  _id?: { toString(): string };
+  name: string;
+  email: string;
+  role: string;
+  department: string;
+  designation: string;
+  employeeId?: string | null;
+  reportingManager?: unknown;
+  isActive: boolean;
+}) => ({
+  id: u.id ?? u._id?.toString(),
+  name: u.name,
+  email: u.email,
+  role: u.role,
+  department: u.department,
+  designation: u.designation,
+  employeeId: u.employeeId,
+  reportingManager: u.reportingManager,
+  isActive: u.isActive,
+});
+
+export const wrap =
+  (fn: (req: AuthRequest, res: Response) => Promise<unknown>) =>
+  (req: AuthRequest, res: Response, next: NextFunction) =>
+    Promise.resolve(fn(req, res)).catch(next);
 export const makeNumber = (prefix: string) =>
   `${prefix}-${Date.now().toString().slice(-7)}-${Math.floor(Math.random() * 90 + 10)}`;
 export async function notify(

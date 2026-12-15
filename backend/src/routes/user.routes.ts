@@ -1,0 +1,12 @@
+import { Router } from "express";
+import { authenticate, allowRoles } from "../middleware/auth.js";
+import { wrap } from "../utils/helpers.js";
+import { createUser, listUsers, updateUser } from "../controllers/user.controller.js";
+
+const router = Router();
+
+router.get("/users", authenticate, allowRoles("ADMIN", "MANAGER"), wrap(listUsers));
+router.post("/users", authenticate, allowRoles("ADMIN"), wrap(createUser));
+router.patch("/users/:id", authenticate, allowRoles("ADMIN"), wrap(updateUser));
+
+export default router;

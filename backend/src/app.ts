@@ -3,7 +3,7 @@ import helmet from "helmet";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
 import morgan from "morgan";
-import routes from "./routes.js";
+import routes from "./routes/index.js";
 import { notFound, errorHandler } from "./middleware/errors.js";
 const app = express();
 app.use(helmet());
