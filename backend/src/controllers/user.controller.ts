@@ -24,7 +24,6 @@ export async function createUser(req: AuthRequest, res: Response) {
       role: z.enum(["ADMIN", "MANAGER", "EMPLOYEE", "IT_SUPPORT"]),
       department: z.string().trim().default("Engineering"),
       designation: z.string().trim().default("Team Member"),
-      employeeId: z.string().trim().optional(),
       reportingManager: z.string().nullable().optional(),
       specialization: z.array(z.string()).optional(),
     })
@@ -43,9 +42,7 @@ export async function createUser(req: AuthRequest, res: Response) {
     if (!m || m.role !== "MANAGER" || !m.isActive)
       return res.status(400).json({ message: "Select an active manager." });
   }
-  const employeeId =
-    b.employeeId ||
-    `${b.role === "MANAGER" ? "MGR" : b.role === "IT_SUPPORT" ? "ITS" : b.role === "ADMIN" ? "ADM" : "EMP"}-${new mongoose.Types.ObjectId().toString().slice(-8).toUpperCase()}`;
+  const employeeId = `${b.role === "MANAGER" ? "MGR" : b.role === "IT_SUPPORT" ? "ITS" : b.role === "ADMIN" ? "ADM" : "EMP"}-${new mongoose.Types.ObjectId().toString().slice(-8).toUpperCase()}`;
   const user = await User.create({
     ...b,
     email,
@@ -59,9 +56,10 @@ export async function createUser(req: AuthRequest, res: Response) {
 export async function updateUser(req: AuthRequest, res: Response) {
   const b = z
     .object({
-      name: z.string().min(2).optional(),
-      department: z.string().optional(),
-      designation: z.string().optional(),
+      name: z.string().trim().min(2).optional(),
+      email: z.string().trim().email().optional(),
+      department: z.string().trim().optional(),
+      designation: z.string().trim().optional(),
       role: z.enum(["ADMIN", "MANAGER", "EMPLOYEE", "IT_SUPPORT"]).optional(),
       reportingManager: z.string().nullable().optional(),
       isActive: z.boolean().optional(),
@@ -70,12 +68,29 @@ export async function updateUser(req: AuthRequest, res: Response) {
       maxActiveTickets: z.number().int().min(1).max(50).optional(),
     })
     .parse(req.body);
-  if (b.reportingManager) {
-    const m = await User.findById(b.reportingManager);
-    if (!m || m.role !== "MANAGER" || !m.isActive)
+  const user = await User.findById(req.params.id);
+  if (!user) return res.status(404).json({ message: "User not found" });
+
+  const updates: Record<string, unknown> = { ...b };
+  if (b.email) updates.email = b.email.toLowerCase();
+  const role = b.role ?? user.role;
+  const reportingManager =
+    b.reportingManager === undefined
+      ? user.reportingManager?.toString()
+      : b.reportingManager;
+
+  if (role === "EMPLOYEE" && !reportingManager)
+    return res
+      .status(400)
+      .json({ message: "Please assign a reporting manager to this employee." });
+  if (role !== "EMPLOYEE" && b.role) updates.reportingManager = null;
+  if (role === "EMPLOYEE" && reportingManager) {
+    const m = await User.findById(reportingManager);
+    if (!m || m.id === user.id || m.role !== "MANAGER" || !m.isActive)
       return res.status(400).json({ message: "Invalid reporting manager" });
   }
-  const u = await User.findByIdAndUpdate(req.params.id, b, {
+
+  const u = await User.findByIdAndUpdate(req.params.id, updates, {
     new: true,
     runValidators: true,
   });
