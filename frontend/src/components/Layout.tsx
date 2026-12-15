@@ -56,7 +56,7 @@ const nav: {
         "Applications",
         "/applications",
         AppWindow,
-        ["ADMIN", "EMPLOYEE", "IT_SUPPORT"],
+        ["ADMIN", "IT_SUPPORT"],
       ],
     ],
   },
@@ -117,7 +117,17 @@ export default function Layout() {
       api.get("/search", { params: { q: search } }).then((r) => r.data.results),
     enabled: search.trim().length >= 2 && searchOpen,
   });
+  const { data: approvals } = useQuery({
+    queryKey: ["approvals"],
+    queryFn: () =>
+      api.get("/approvals").then((r) => r.data.requests),
+    enabled: user?.role === "MANAGER",
+    refetchInterval: 30000,
+  });
   const count = notifications?.filter((n: any) => !n.read).length || 0;
+  const pendingApprovalCount =
+    approvals?.filter((request: any) => request.status === "PENDING_APPROVAL")
+      .length || 0;
   const links = nav
     .map((group) => ({
       ...group,
@@ -169,8 +179,8 @@ export default function Layout() {
                 >
                   <Icon size={18} />
                   <span>{String(label)}</span>
-                  {label === "Approvals" && count > 0 && (
-                    <i className="nav-count">{count}</i>
+                  {label === "Approvals" && pendingApprovalCount > 0 && (
+                    <i className="nav-count">{pendingApprovalCount}</i>
                   )}
                 </NavLink>
               ))}

@@ -47,7 +47,7 @@ export async function createAccessRequest(req: AuthRequest, res: Response) {
   const b = z
     .object({
       applicationId: z.string(),
-      accessLevel: z.string(),
+      accessLevel: z.string().optional(),
       justification: z.string().min(10),
     })
     .parse(req.body);
@@ -59,7 +59,9 @@ export async function createAccessRequest(req: AuthRequest, res: Response) {
     return res
       .status(400)
       .json({ message: "Your account has no reporting manager. Contact Admin." });
-  if (!app || !app.accessLevels.includes(b.accessLevel))
+  if (!app)
+    return res.status(400).json({ message: "Invalid application" });
+  if (b.accessLevel && !app.accessLevels.includes(b.accessLevel))
     return res
       .status(400)
       .json({ message: "Invalid application or access level" });
@@ -69,13 +71,15 @@ export async function createAccessRequest(req: AuthRequest, res: Response) {
     manager: user.reportingManager,
     kind: "ACCESS",
     item: app.name,
-    accessLevel: b.accessLevel,
+    accessLevel: b.accessLevel || undefined,
     justification: b.justification,
   });
   await notify(
     user.reportingManager.toString(),
     "Approval required",
-    `${user.name} requested ${b.accessLevel} access to ${app.name}.`,
+    b.accessLevel
+      ? `${user.name} requested ${b.accessLevel} access to ${app.name}.`
+      : `${user.name} requested access to ${app.name}.`,
     "warning",
     "/approvals",
   );
