@@ -9,7 +9,7 @@ import {
   Loading,
   Empty,
 } from "../components/Shared";
-import { Plus, X, Users, UserCheck, Pencil } from "lucide-react";
+import { Plus, X, Users, UserCheck, Pencil, Eye } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 const emptyForm = () => ({
@@ -32,6 +32,8 @@ export default function People() {
   useEffect(() => setSearch(searchParams.get("search") || ""), [searchParams]);
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<any>(null);
+  const [profileId, setProfileId] = useState<string | null>(null);
+  const [profileTab, setProfileTab] = useState("overview");
   const [error, setError] = useState("");
   const [form, setForm] = useState(emptyForm);
   const { data, isLoading } = useQuery({
@@ -55,6 +57,12 @@ export default function People() {
       setForm(emptyForm());
     },
     onError: (e) => setError(messageOf(e)),
+  });
+  const profileQuery = useQuery({
+    queryKey: ["employee-profile", profileId],
+    queryFn: () =>
+      api.get(`/users/${profileId}/profile`).then((r) => r.data),
+    enabled: !!profileId,
   });
   if (isLoading) return <Loading />;
   const list = (data || []).filter((u: any) =>
@@ -95,6 +103,17 @@ export default function People() {
     setEditing(null);
     setError("");
   };
+  const openProfile = (id: string) => {
+    setProfileId(id);
+    setProfileTab("overview");
+  };
+  const formatDate = (value?: string) =>
+    value
+      ? new Intl.DateTimeFormat("en", {
+          dateStyle: "medium",
+          timeStyle: value.includes("T") ? "short" : undefined,
+        }).format(new Date(value))
+      : "—";
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setError("");
@@ -178,10 +197,14 @@ export default function People() {
                           .join("")
                           .slice(0, 2)}
                       </div>
-                      <span>
+                      <button
+                        type="button"
+                        className="person-link"
+                        onClick={() => openProfile(u.id)}
+                      >
                         <b>{u.name}</b>
                         <small>{u.email}</small>
-                      </span>
+                      </button>
                     </div>
                   </td>
                   <td className="ticket-id">{u.employeeId || "—"}</td>
@@ -201,14 +224,24 @@ export default function People() {
                   </td>
                   {isAdmin && (
                     <td>
-                      <button
-                        type="button"
-                        className="btn ghost"
-                        onClick={() => openEdit(u)}
-                        aria-label={`Edit ${u.name}`}
-                      >
-                        <Pencil size={14} /> Edit
-                      </button>
+                      <div className="profile-actions">
+                        <button
+                          type="button"
+                          className="btn ghost"
+                          onClick={() => openProfile(u.id)}
+                          aria-label={`View ${u.name}`}
+                        >
+                          <Eye size={14} /> View
+                        </button>
+                        <button
+                          type="button"
+                          className="btn ghost"
+                          onClick={() => openEdit(u)}
+                          aria-label={`Edit ${u.name}`}
+                        >
+                          <Pencil size={14} /> Edit
+                        </button>
+                      </div>
                     </td>
                   )}
                 </tr>
@@ -366,6 +399,162 @@ export default function People() {
               </Button>
             </div>
           </form>
+        </div>
+      )}
+      {profileId && (
+        <div className="modal-backdrop">
+          <div className="employee-profile-modal">
+            <div className="modal-head">
+              <div>
+                <span className="eyebrow">EMPLOYEE 360° PROFILE</span>
+                <h2>{profileQuery.data?.employee?.name || "Employee profile"}</h2>
+                <p>
+                  {profileQuery.data?.employee?.employeeId || "Employee"} ·{" "}
+                  {profileQuery.data?.employee?.designation || ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setProfileId(null)}
+                aria-label="Close profile"
+              >
+                <X />
+              </button>
+            </div>
+            {profileQuery.isLoading && <Loading />}
+            {profileQuery.isError && (
+              <div className="alert-error">{messageOf(profileQuery.error)}</div>
+            )}
+            {profileQuery.data && (
+              <>
+                <div className="profile-tabs" role="tablist">
+                  {[
+                    ["overview", "Overview"],
+                    ["assets", "Assigned Assets"],
+                    ["applications", "Applications"],
+                    ["tickets", "Tickets"],
+                    ["requests", "Requests"],
+                  ].map(([key, label]) => (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={profileTab === key}
+                      className={profileTab === key ? "active" : ""}
+                      onClick={() => setProfileTab(key)}
+                      key={key}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {profileTab === "overview" && (
+                  <div className="profile-grid">
+                    {[
+                      ["Employee ID", profileQuery.data.employee.employeeId || "—"],
+                      ["Name", profileQuery.data.employee.name],
+                      ["Email", profileQuery.data.employee.email],
+                      ["Department", profileQuery.data.employee.department || "—"],
+                      ["Designation", profileQuery.data.employee.designation || "—"],
+                      ["Reporting manager", profileQuery.data.employee.reportingManager?.name || "—"],
+                      ["Joining date", formatDate(profileQuery.data.employee.createdAt)],
+                      ["Employment status", profileQuery.data.employee.isActive ? "Active" : "Inactive"],
+                    ].map(([label, value]) => (
+                      <div className="profile-detail" key={label}>
+                        <span>{label}</span>
+                        <strong>{value}</strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {profileTab === "assets" && (
+                  <div className="profile-list">
+                    {profileQuery.data.assets.map((asset: any) => (
+                      <div className="profile-list-row" key={asset.id}>
+                        <div>
+                          <strong>{asset.name}</strong>
+                          <small>{asset.assetTag}</small>
+                        </div>
+                        <span className="status-pill">{asset.status.replace("_", " ")}</span>
+                      </div>
+                    ))}
+                    {!profileQuery.data.assets.length && <Empty title="No assets assigned" />}
+                  </div>
+                )}
+
+                {profileTab === "applications" && (
+                  <div className="profile-list">
+                    {profileQuery.data.applications.map((app: any) => (
+                      <div className="profile-list-row" key={app.id}>
+                        <div>
+                          <strong>{app.name}</strong>
+                          <small>{app.accessRole || "—"}</small>
+                        </div>
+                        <span className="status-pill active">{app.status}</span>
+                      </div>
+                    ))}
+                    {!profileQuery.data.applications.length && (
+                      <Empty title="No provisioned application access" />
+                    )}
+                  </div>
+                )}
+
+                {profileTab === "tickets" && (
+                  <div className="profile-list">
+                    {profileQuery.data.tickets.map((ticket: any) => (
+                      <div className="profile-ticket" key={ticket.id}>
+                        <div className="profile-ticket-head">
+                          <div>
+                            <strong>{ticket.ticketNumber}</strong>
+                            <span>{ticket.title}</span>
+                          </div>
+                          <span className="status-pill">{ticket.status.replace("_", " ")}</span>
+                        </div>
+                        <div className="profile-ticket-meta">
+                          <span>Priority: <b>{ticket.priority}</b></span>
+                          <span>Assigned to: <b>{ticket.assignee?.name || "Unassigned"}</b></span>
+                          <span>Created: <b>{formatDate(ticket.createdAt)}</b></span>
+                        </div>
+                        {!!ticket.history?.length && (
+                          <div className="ticket-history">
+                            {ticket.history.map((entry: any, index: number) => (
+                              <div key={`${ticket.id}-${index}`}>
+                                <b>{entry.action}</b>
+                                <span>{entry.detail}</span>
+                                <small>{formatDate(entry.createdAt)}</small>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                    {!profileQuery.data.tickets.length && <Empty title="No tickets found" />}
+                  </div>
+                )}
+
+                {profileTab === "requests" && (
+                  <div className="profile-list">
+                    {profileQuery.data.requests.map((request: any) => (
+                      <div className="profile-list-row" key={request.id}>
+                        <div>
+                          <strong>{request.requestNumber}</strong>
+                          <small>
+                            {request.kind} · {request.item}
+                            {request.accessLevel ? ` · ${request.accessLevel}` : ""}
+                          </small>
+                        </div>
+                        <span className="status-pill">{request.status.replace("_", " ")}</span>
+                      </div>
+                    ))}
+                    {!profileQuery.data.requests.length && <Empty title="No requests found" />}
+                  </div>
+                )}
+
+              </>
+            )}
+          </div>
         </div>
       )}
     </>

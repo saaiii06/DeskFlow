@@ -1,7 +1,13 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { User } from "../models/index.js";
+import {
+  Asset,
+  AuditLog,
+  ServiceRequest,
+  Ticket,
+  User,
+} from "../models/index.js";
 import type { AuthRequest } from "../middleware/auth.js";
 import type { Response } from "express";
 import { audit, safeUser } from "../utils/helpers.js";
@@ -97,4 +103,152 @@ export async function updateUser(req: AuthRequest, res: Response) {
   if (!u) return res.status(404).json({ message: "User not found" });
   await audit(req.user!.id, "UPDATE", "USER", u.id, "Updated user profile");
   res.json({ user: safeUser(u) });
+}
+
+export async function getEmployeeProfile(req: AuthRequest, res: Response) {
+  const employee = await User.findById(req.params.id).populate(
+    "reportingManager",
+    "name email",
+  );
+  if (!employee) return res.status(404).json({ message: "Employee not found" });
+
+  const reportingManagerId =
+    (employee.reportingManager as any)?._id?.toString() ||
+    employee.reportingManager?.toString();
+  if (
+    req.user!.role === "MANAGER" &&
+    reportingManagerId !== req.user!.id
+  ) {
+    return res.status(403).json({
+      message: "You can only view profiles for employees on your team",
+    });
+  }
+
+  const [assets, requests, tickets] = await Promise.all([
+    Asset.find({ assignedTo: employee._id })
+      .sort({ updatedAt: -1 })
+      .select("assetTag name category brand model serialNumber status assignedTo createdAt updatedAt"),
+    ServiceRequest.find({ requester: employee._id })
+      .sort({ createdAt: -1 })
+      .populate("manager", "name")
+      .populate("fulfilledBy", "name")
+      .populate("asset", "assetTag name"),
+    Ticket.find({ requester: employee._id })
+      .sort({ createdAt: -1 })
+      .populate("assignee", "name email")
+      .populate("history.actor", "name")
+      .populate("comments.author", "name"),
+  ]);
+
+  const applications = requests
+    .filter(
+      (request) =>
+        request.kind === "ACCESS" &&
+        request.status === "COMPLETED",
+    )
+    .map((request) => ({
+      id: request.id,
+      name: request.item,
+      accessRole: request.accessLevel,
+      status: "Active",
+      fulfilledAt: request.fulfilledAt,
+      updatedAt: (request as any).updatedAt,
+    }));
+
+  const ticketIds = tickets.map((ticket) => ticket.id);
+  const requestIds = requests.map((request) => request.id);
+  const auditLogs = await AuditLog.find({
+    $or: [
+      { actor: employee._id },
+      { entityId: { $in: [employee.id, ...ticketIds, ...requestIds] } },
+    ],
+  })
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .populate("actor", "name");
+
+  const activity: any[] = [
+    ...requests.flatMap((request) => {
+      const events: any[] = [
+        {
+          id: `${request.id}-created`,
+          type: "REQUEST",
+          title: `Raised ${request.kind === "ASSET" ? "asset" : "application access"} request`,
+          detail: `${request.requestNumber}: ${request.item}${request.accessLevel ? ` (${request.accessLevel})` : ""}`,
+          status: request.status,
+          createdAt: (request as any).createdAt,
+        },
+      ];
+      if (request.decidedAt) {
+        events.push({
+          id: `${request.id}-decided`,
+          type: "REQUEST",
+          title: `Request ${request.status === "APPROVED" || request.status === "COMPLETED" ? "approved" : "rejected"}`,
+          detail: request.decisionReason || request.requestNumber,
+          status: request.status,
+          createdAt: (request as any).decidedAt,
+        });
+      }
+      if (request.fulfilledAt) {
+        events.push({
+          id: `${request.id}-fulfilled`,
+          type: request.kind,
+          title: request.kind === "ASSET" ? "Asset assigned" : "Application access provisioned",
+          detail: request.requestNumber,
+          status: request.status,
+          createdAt: request.fulfilledAt,
+        });
+      }
+      return events;
+    }),
+    ...assets.map((asset) => ({
+      id: `${asset.id}-assignment`,
+      type: "ASSET",
+      title: "Asset assignment",
+      detail: `${asset.name} (${asset.assetTag})`,
+      status: asset.status,
+      createdAt: (asset as any).updatedAt,
+    })),
+    ...tickets.flatMap((ticket) =>
+      (ticket.history || []).map((entry: any, index: number) => ({
+        id: `${ticket.id}-history-${index}`,
+        type: "TICKET",
+        title: entry.action,
+        detail: `${ticket.ticketNumber}: ${entry.detail}`,
+        status: ticket.status,
+        createdAt: entry.createdAt,
+      })),
+    ),
+    ...auditLogs.map((log) => ({
+      id: log.id,
+      type: "AUDIT",
+      title: log.action,
+      detail: `${log.entity}: ${log.detail}`,
+      status: "",
+      createdAt: (log as any).createdAt,
+    })),
+  ].sort(
+    (a, b) =>
+      new Date(b.createdAt || 0).getTime() -
+      new Date(a.createdAt || 0).getTime(),
+  );
+
+  res.json({
+    employee: {
+      ...safeUser(employee),
+      createdAt: (employee as any).createdAt,
+      reportingManager: employee.reportingManager
+        ? {
+            id: (employee.reportingManager as any).id,
+            name: (employee.reportingManager as any).name,
+            email: (employee.reportingManager as any).email,
+          }
+        : null,
+    },
+    assets,
+    applications,
+    tickets,
+    requests,
+    activity,
+  });
 }
