@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
   Asset,
@@ -54,9 +55,32 @@ export async function createUser(req: AuthRequest, res: Response) {
     email,
     employeeId,
     password: await bcrypt.hash(b.password, 12),
+    mustChangePassword: true,
   });
   await audit(req.user!.id, "CREATE", "USER", user.id, `Created ${user.email}`);
   res.status(201).json({ user: safeUser(user) });
+}
+
+export async function resetUserPassword(req: AuthRequest, res: Response) {
+  const user = await User.findById(req.params.id);
+  if (!user) return res.status(404).json({ message: "User not found" });
+
+  const temporaryPassword = randomBytes(18).toString("base64url");
+  user.password = await bcrypt.hash(temporaryPassword, 12);
+  user.mustChangePassword = true;
+  await user.save();
+  await audit(
+    req.user!.id,
+    "RESET_PASSWORD",
+    "USER",
+    user.id,
+    `Reset password for ${user.email}`,
+  );
+
+  res.json({
+    temporaryPassword,
+    user: { id: user.id, name: user.name, email: user.email },
+  });
 }
 
 export async function updateUser(req: AuthRequest, res: Response) {

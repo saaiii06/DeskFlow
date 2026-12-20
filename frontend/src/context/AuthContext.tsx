@@ -11,6 +11,7 @@ type Auth = {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  refreshUser: (user: User, token?: string) => void;
   logout: () => void;
 };
 const C = createContext<Auth | null>(null);
@@ -33,12 +34,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem("deskflow_token", data.token);
     setUser(data.user);
   };
+  const refreshUser = (nextUser: User, token?: string) => {
+    if (token) localStorage.setItem("deskflow_token", token);
+    setUser(nextUser);
+  };
   const logout = () => {
     localStorage.removeItem("deskflow_token");
     setUser(null);
   };
   return (
-    <C.Provider value={{ user, loading, login, logout }}>{children}</C.Provider>
+    <C.Provider
+      value={{ user, loading, login, refreshUser, logout }}
+    >
+      {children}
+    </C.Provider>
   );
 }
 export const useAuth = () => {

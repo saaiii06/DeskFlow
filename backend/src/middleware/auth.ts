@@ -7,6 +7,7 @@ export interface AuthRequest extends Request {
     role: string;
     name: string;
     reportingManager?: string | null;
+    mustChangePassword?: boolean;
   };
 }
 export async function authenticate(
@@ -24,7 +25,7 @@ export async function authenticate(
       id: string;
     };
     const user = await User.findById(payload.id).select(
-      "name role isActive reportingManager",
+      "name role isActive reportingManager mustChangePassword",
     );
     if (!user || !user.isActive)
       return res.status(401).json({ message: "Account unavailable" });
@@ -33,6 +34,7 @@ export async function authenticate(
       role: user.role,
       name: user.name,
       reportingManager: user.reportingManager?.toString() ?? null,
+      mustChangePassword: user.mustChangePassword === true,
     };
     next();
   } catch {
@@ -48,3 +50,16 @@ export const allowRoles =
         .json({ message: "You do not have permission to perform this action" });
     next();
   };
+
+export const requirePasswordChanged = (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+) => {
+  if (req.user?.mustChangePassword === true)
+    return res.status(403).json({
+      code: "PASSWORD_CHANGE_REQUIRED",
+      message: "Password change required",
+    });
+  next();
+};

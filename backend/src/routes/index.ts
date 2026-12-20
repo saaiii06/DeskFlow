@@ -10,10 +10,12 @@ import requestRoutes from "./request.routes.js";
 import approvalRoutes from "./approval.routes.js";
 import notificationRoutes from "./notification.routes.js";
 import auditRoutes from "./audit.routes.js";
+import { requirePasswordChanged, authenticate } from "../middleware/auth.js";
 
 const router = Router();
 
 router.use(authRoutes);
+router.use(authenticate, requirePasswordChanged);
 router.use(dashboardRoutes);
 router.use(userRoutes);
 router.use(searchRoutes);

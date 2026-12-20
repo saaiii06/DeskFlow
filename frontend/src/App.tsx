@@ -10,6 +10,7 @@ import { Requests, Approvals } from "./pages/Requests";
 import { Assets, Applications } from "./pages/Resources";
 import People from "./pages/People";
 import Notifications from "./pages/Notifications";
+import ChangePassword from "./pages/ChangePassword";
 import { Loading } from "./components/Shared";
 const qc = new QueryClient({
   defaultOptions: {
@@ -20,8 +21,17 @@ function Guard({ children, roles }: { children: ReactNode; roles?: string[] }) {
   const { user, loading } = useAuth();
   if (loading) return <Loading />;
   if (!user) return <Navigate to="/login" replace />;
+  if (user.mustChangePassword === true)
+    return <Navigate to="/change-password" replace />;
   if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />;
   return <>{children}</>;
+}
+function ChangePasswordRoute() {
+  const { user, loading } = useAuth();
+  if (loading) return <Loading />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.mustChangePassword !== true) return <Navigate to="/" replace />;
+  return <ChangePassword />;
 }
 function Shell() {
   const { user } = useAuth();
@@ -29,8 +39,19 @@ function Shell() {
     <Routes>
       <Route
         path="/login"
-        element={user ? <Navigate to="/" replace /> : <Login />}
+        element={
+          user ? (
+            user.mustChangePassword === true ? (
+              <Navigate to="/change-password" replace />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          ) : (
+            <Login />
+          )
+        }
       />
+      <Route path="/change-password" element={<ChangePasswordRoute />} />
       <Route
         element={
           <Guard>

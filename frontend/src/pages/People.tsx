@@ -9,7 +9,7 @@ import {
   Loading,
   Empty,
 } from "../components/Shared";
-import { Plus, X, Users, UserCheck, Pencil, Eye } from "lucide-react";
+import { Plus, X, Users, UserCheck, Pencil, Eye, KeyRound, Copy } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 const emptyForm = () => ({
@@ -35,6 +35,10 @@ export default function People() {
   const [profileId, setProfileId] = useState<string | null>(null);
   const [profileTab, setProfileTab] = useState("overview");
   const [error, setError] = useState("");
+  const [resetUser, setResetUser] = useState<any>(null);
+  const [temporaryPassword, setTemporaryPassword] = useState("");
+  const [resetError, setResetError] = useState("");
+  const [copied, setCopied] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const { data, isLoading } = useQuery({
     queryKey: ["users"],
@@ -57,6 +61,14 @@ export default function People() {
       setForm(emptyForm());
     },
     onError: (e) => setError(messageOf(e)),
+  });
+  const resetPassword = useMutation({
+    mutationFn: (id: string) => api.post(`/users/${id}/reset-password`).then((r) => r.data),
+    onSuccess: (data) => {
+      setResetError("");
+      setTemporaryPassword(data.temporaryPassword);
+    },
+    onError: (e) => setResetError(messageOf(e)),
   });
   const profileQuery = useQuery({
     queryKey: ["employee-profile", profileId],
@@ -241,6 +253,18 @@ export default function People() {
                         >
                           <Pencil size={14} /> Edit
                         </button>
+                        <button
+                          type="button"
+                          className="btn ghost"
+                          onClick={() => {
+                            setResetUser(u);
+                            setTemporaryPassword("");
+                            setResetError("");
+                          }}
+                          aria-label={`Reset password for ${u.name}`}
+                        >
+                          <KeyRound size={14} /> Reset password
+                        </button>
                       </div>
                     </td>
                   )}
@@ -399,6 +423,80 @@ export default function People() {
               </Button>
             </div>
           </form>
+        </div>
+      )}
+      {resetUser && isAdmin && (
+        <div className="modal-backdrop">
+          <div className="modal">
+            <div className="modal-head">
+              <div>
+                <span className="eyebrow">PASSWORD RESET</span>
+                <h2>{temporaryPassword ? "Temporary password" : "Reset password"}</h2>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => {
+                  setResetUser(null);
+                  setTemporaryPassword("");
+                  setCopied(false);
+                }}
+                aria-label="Close"
+              >
+                <X />
+              </button>
+            </div>
+            {resetError && <div className="alert-error">{resetError}</div>}
+            {temporaryPassword ? (
+              <>
+                <p>
+                  This password will only be displayed once. Share it securely with{" "}
+                  <b>{resetUser.name}</b>.
+                </p>
+                <div className="password-wrap">
+                  <input readOnly value={temporaryPassword} />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(temporaryPassword);
+                      setCopied(true);
+                    }}
+                    aria-label="Copy temporary password"
+                  >
+                    <Copy size={17} />
+                  </button>
+                </div>
+                {copied && <small>Copied to clipboard.</small>}
+                <div className="modal-actions">
+                  <Button onClick={() => {
+                    setResetUser(null);
+                    setTemporaryPassword("");
+                    setCopied(false);
+                  }}>
+                    Done
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p>
+                  Reset the password for <b>{resetUser.name}</b> ({resetUser.email})?
+                  The user will be required to change their password after the next login.
+                </p>
+                <div className="modal-actions">
+                  <Button variant="secondary" onClick={() => setResetUser(null)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    disabled={resetPassword.isPending}
+                    onClick={() => resetPassword.mutate(resetUser.id)}
+                  >
+                    {resetPassword.isPending ? "Resetting…" : "Confirm reset"}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       )}
       {profileId && (

@@ -5,6 +5,7 @@ import {
   createUser,
   getEmployeeProfile,
   listUsers,
+  resetUserPassword,
   updateUser,
 } from "../controllers/user.controller.js";
 
@@ -19,5 +20,11 @@ router.get(
 );
 router.post("/users", authenticate, allowRoles("ADMIN"), wrap(createUser));
 router.patch("/users/:id", authenticate, allowRoles("ADMIN"), wrap(updateUser));
+router.post(
+  "/users/:id/reset-password",
+  authenticate,
+  allowRoles("ADMIN"),
+  wrap(resetUserPassword),
+);
 
 export default router;
