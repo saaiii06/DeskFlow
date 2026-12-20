@@ -9,6 +9,7 @@ export interface User {
   employeeId?: string;
   reportingManager?: string | null;
   isActive: boolean;
+  mustChangePassword?: boolean;
 }
 export interface Ticket {
   id: string;

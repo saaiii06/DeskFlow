@@ -11,7 +11,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Search,
   Users,
   X,
 } from "lucide-react";
@@ -56,7 +55,7 @@ const nav: {
         "Applications",
         "/applications",
         AppWindow,
-        ["ADMIN", "EMPLOYEE", "IT_SUPPORT"],
+        ["ADMIN", "IT_SUPPORT"],
       ],
     ],
   },
@@ -103,21 +102,23 @@ export default function Layout() {
   const { user, logout } = useAuth();
   const navg = useNavigate();
   const [mobile, setMobile] = useState(false);
-  const [search, setSearch] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const { data: notifications } = useQuery({
     queryKey: ["notifications"],
     queryFn: () => api.get("/notifications").then((r) => r.data.notifications),
     refetchInterval: 30000,
   });
-  const { data: searchData, isFetching: searching } = useQuery({
-    queryKey: ["global-search", search],
+  const { data: approvals } = useQuery({
+    queryKey: ["approvals"],
     queryFn: () =>
-      api.get("/search", { params: { q: search } }).then((r) => r.data.results),
-    enabled: search.trim().length >= 2 && searchOpen,
+      api.get("/approvals").then((r) => r.data.requests),
+    enabled: user?.role === "MANAGER",
+    refetchInterval: 30000,
   });
   const count = notifications?.filter((n: any) => !n.read).length || 0;
+  const pendingApprovalCount =
+    approvals?.filter((request: any) => request.status === "PENDING_APPROVAL")
+      .length || 0;
   const links = nav
     .map((group) => ({
       ...group,
@@ -131,7 +132,6 @@ export default function Layout() {
       .join("")
       .slice(0, 2) || "DF";
   const closeMenus = () => {
-    setSearchOpen(false);
     setProfileOpen(false);
   };
 
@@ -169,8 +169,8 @@ export default function Layout() {
                 >
                   <Icon size={18} />
                   <span>{String(label)}</span>
-                  {label === "Approvals" && count > 0 && (
-                    <i className="nav-count">{count}</i>
+                  {label === "Approvals" && pendingApprovalCount > 0 && (
+                    <i className="nav-count">{pendingApprovalCount}</i>
                   )}
                 </NavLink>
               ))}
@@ -215,57 +215,6 @@ export default function Layout() {
             <strong>Workspace</strong>
           </div>
           <div className="top-actions">
-            <div className={`global-search ${searchOpen ? "is-open" : ""}`}>
-              <div className="search-pill">
-                <Search size={16} />
-                <input
-                  value={search}
-                  onFocus={() => setSearchOpen(true)}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setSearchOpen(true);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") {
-                      setSearchOpen(false);
-                      setSearch("");
-                    }
-                  }}
-                  placeholder="Search anything"
-                  aria-label="Search anything"
-                />
-              </div>
-              {searchOpen && search.trim().length >= 2 && (
-                <div className="search-results">
-                  <div className="search-results-head">
-                    {searching ? "Searching…" : "Search results"}
-                  </div>
-                  {searchData?.length
-                    ? searchData.map((r: any, i: number) => (
-                        <button
-                          className="search-result"
-                          key={`${r.type}-${i}`}
-                          onClick={() => {
-                            closeMenus();
-                            navg(r.path);
-                          }}
-                        >
-                          <span className="search-result-type">{r.type}</span>
-                          <span className="search-result-copy">
-                            <b>{r.label}</b>
-                            <small>{r.detail}</small>
-                          </span>
-                          <span className="search-result-arrow">↗</span>
-                        </button>
-                      ))
-                    : !searching && (
-                        <div className="search-empty">
-                          No matching records found.
-                        </div>
-                      )}
-                </div>
-              )}
-            </div>
             <button
               className="icon-btn notification-btn"
               title="Notifications"
@@ -283,7 +232,6 @@ export default function Layout() {
                 className={`top-user ${profileOpen ? "active" : ""}`}
                 onClick={() => {
                   setProfileOpen(!profileOpen);
-                  setSearchOpen(false);
                 }}
                 aria-expanded={profileOpen}
                 aria-label="Open account menu"
@@ -329,7 +277,7 @@ export default function Layout() {
         <div
           className="page-content"
           onClick={() => {
-            if (searchOpen || profileOpen) closeMenus();
+            if (profileOpen) closeMenus();
           }}
         >
           <Outlet />

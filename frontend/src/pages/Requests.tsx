@@ -14,7 +14,6 @@ export function Requests() {
   const [modal, setModal] = useState(false),
     [kind, setKind] = useState<"ASSET" | "ACCESS">("ASSET"),
     [item, setItem] = useState("Laptop"),
-    [level, setLevel] = useState("Developer"),
     [justification, setJustification] = useState(""),
     [error, setError] = useState("");
   const { data, isLoading } = useQuery({
@@ -27,7 +26,6 @@ export function Requests() {
         return api.post("/asset-requests", { item, justification });
       return api.post("/access-requests", {
         applicationId: item,
-        accessLevel: level,
         justification,
       });
     },
@@ -198,19 +196,6 @@ export function Requests() {
                     ))}
                   </select>
                 </label>
-                <label className="field-label">
-                  Access level
-                  <select
-                    value={level}
-                    onChange={(e) => setLevel(e.target.value)}
-                  >
-                    {(apps || [])
-                      .find((a: any) => a._id === item)
-                      ?.accessLevels?.map((x: string) => (
-                        <option>{x}</option>
-                      )) || <option>Developer</option>}
-                  </select>
-                </label>
               </>
             )}
             <label className="field-label">
@@ -263,6 +248,23 @@ export function Approvals() {
     },
   });
   if (isLoading) return <Loading />;
+  const pendingApprovals = (data || [])
+    .filter((request: any) => request.status === "PENDING_APPROVAL")
+    .sort(
+      (a: any, b: any) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  const previousApprovals = (data || [])
+    .filter((request: any) => request.status !== "PENDING_APPROVAL")
+    .sort((a: any, b: any) => {
+      const aUpdated =
+        a.updatedAt || a.fulfilledAt || a.decidedAt || a.createdAt;
+      const bUpdated =
+        b.updatedAt || b.fulfilledAt || b.decidedAt || b.createdAt;
+      return (
+        new Date(bUpdated).getTime() - new Date(aUpdated).getTime()
+      );
+    });
   return (
     <>
       <PageHeader
@@ -293,9 +295,14 @@ export function Approvals() {
           </strong>
         </div>
       </div>
-      <div className="approval-list">
-        {(data || []).map((r: any) => (
-          <div className="panel approval-card" key={r._id}>
+      <section className="approval-section">
+        <div className="approval-section-heading">
+          <h2>Pending Approvals</h2>
+          <span>{pendingApprovals.length}</span>
+        </div>
+        <div className="approval-list">
+          {pendingApprovals.map((r: any) => (
+            <div className="panel approval-card pending" key={r._id}>
             <div className="approval-main">
               <div className="request-icon">
                 {r.kind === "ASSET" ? (
@@ -353,17 +360,70 @@ export function Approvals() {
                 </div>
               </div>
             )}
-          </div>
-        ))}
-        {!data?.length && (
-          <div className="panel">
-            <Empty
-              title="All caught up"
-              detail="New team requests will appear here for your review."
-            />
-          </div>
-        )}
-      </div>
+            </div>
+          ))}
+          {!pendingApprovals.length && (
+            <div className="panel approval-empty">
+              <Empty
+                title="No pending approvals"
+                detail="There are no requests awaiting your approval."
+              />
+            </div>
+          )}
+        </div>
+      </section>
+      <section className="approval-section">
+        <div className="approval-section-heading">
+          <h2>Previous Approvals</h2>
+          <span>{previousApprovals.length}</span>
+        </div>
+        <div className="approval-list">
+          {previousApprovals.map((r: any) => (
+            <div className="panel approval-card processed" key={r._id}>
+              <div className="approval-main">
+                <div className="request-icon">
+                  {r.kind === "ASSET" ? (
+                    <Monitor size={20} />
+                  ) : (
+                    <AppWindow size={20} />
+                  )}
+                </div>
+                <div className="approval-content">
+                  <div className="approval-top">
+                    <span className="ticket-id">{r.requestNumber}</span>
+                    <Status value={r.status} />
+                  </div>
+                  <h3>
+                    {r.item}
+                    {r.accessLevel ? ` · ${r.accessLevel}` : ""}
+                  </h3>
+                  <p>{r.justification}</p>
+                  <div className="approval-meta">
+                    <span>
+                      {r.requester?.name || "Employee"} ·{" "}
+                      {r.requester?.department || "Team"}
+                    </span>
+                    <span>
+                      Updated{" "}
+                      {new Date(
+                        r.updatedAt || r.fulfilledAt || r.decidedAt || r.createdAt,
+                      ).toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+          {!previousApprovals.length && (
+            <div className="panel approval-empty">
+              <Empty
+                title="No previous approvals"
+                detail="Approved, rejected and completed requests will appear here."
+              />
+            </div>
+          )}
+        </div>
+      </section>
     </>
   );
 }

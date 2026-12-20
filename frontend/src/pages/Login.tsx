@@ -41,6 +41,7 @@ export default function Login() {
   const [email, setEmail] = useState("employee@deskflow.demo"),
     [password, setPassword] = useState("Deskflow@123"),
     [show, setShow] = useState(false),
+    [forgotVisible, setForgotVisible] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
@@ -133,8 +134,19 @@ export default function Login() {
             <label>
               <input type="checkbox" defaultChecked /> Remember me
             </label>
-            <span>Secure sign in</span>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => setForgotVisible(true)}
+            >
+              Forgot Password?
+            </button>
           </div>
+          {forgotVisible && (
+            <div className="alert-error" role="status">
+              Forgot your password? Please contact your organization's Admin or IT Support team to request a password reset.
+            </div>
+          )}
           <button className="btn primary login-submit" disabled={busy}>
             {busy ? "Signing in…" : "Sign in"} <ArrowRight size={17} />
           </button>

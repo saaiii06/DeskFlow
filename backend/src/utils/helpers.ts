@@ -13,6 +13,8 @@ export const safeUser = (u: {
   employeeId?: string | null;
   reportingManager?: unknown;
   isActive: boolean;
+  mustChangePassword?: boolean;
+  createdAt?: Date;
 }) => ({
   id: u.id ?? u._id?.toString(),
   name: u.name,
@@ -23,6 +25,8 @@ export const safeUser = (u: {
   employeeId: u.employeeId,
   reportingManager: u.reportingManager,
   isActive: u.isActive,
+  mustChangePassword: u.mustChangePassword === true,
+  createdAt: u.createdAt,
 });
 
 export const wrap =

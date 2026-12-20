@@ -59,7 +59,14 @@ async function seed() {
   for (const u of userDefaults) {
     users[u.email] = await User.findOneAndUpdate(
       { email: u.email },
-      { $setOnInsert: { ...u, password, isActive: true } },
+      {
+        $setOnInsert: {
+          ...u,
+          password,
+          isActive: true,
+          mustChangePassword: false,
+        },
+      },
       { upsert: true, new: true, setDefaultsOnInsert: true },
     );
   }

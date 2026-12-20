@@ -25,6 +25,7 @@ const userSchema = new Schema(
       default: null,
     },
     isActive: { type: Boolean, default: true },
+    mustChangePassword: { type: Boolean, default: false },
     specialization: { type: [String], default: [] },
     maxActiveTickets: { type: Number, default: 8 },
     available: { type: Boolean, default: true },

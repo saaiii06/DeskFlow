@@ -2,7 +2,10 @@ import { z } from "zod";
 import { Ticket, User } from "../models/index.js";
 import type { AuthRequest } from "../middleware/auth.js";
 import type { Response } from "express";
-import { assignTicket } from "../services/ticket-assignment.service.js";
+import {
+  assignTicket,
+  processPendingTicketAssignments,
+} from "../services/ticket-assignment.service.js";
 import { audit, makeNumber, notify } from "../utils/helpers.js";
 
 export async function listTickets(req: AuthRequest, res: Response) {
@@ -94,6 +97,7 @@ export async function updateTicket(req: AuthRequest, res: Response) {
     actor: req.user!.id,
   });
   await ticket.save();
+  await processPendingTicketAssignments();
   const requesterValue = ticket.requester as unknown as {
     id?: string;
     toString(): string;
