@@ -12,6 +12,7 @@ import {
 import type { AuthRequest } from "../middleware/auth.js";
 import type { Response } from "express";
 import { audit, safeUser } from "../utils/helpers.js";
+import { processPendingTicketAssignments } from "../services/ticket-assignment.service.js";
 
 export async function listUsers(req: AuthRequest, res: Response) {
   const filter: Record<string, unknown> = {};
@@ -126,6 +127,15 @@ export async function updateUser(req: AuthRequest, res: Response) {
   });
   if (!u) return res.status(404).json({ message: "User not found" });
   await audit(req.user!.id, "UPDATE", "USER", u.id, "Updated user profile");
+  if (
+    u.role === "IT_SUPPORT" &&
+    (b.available !== undefined ||
+      b.maxActiveTickets !== undefined ||
+      b.isActive !== undefined ||
+      b.role !== undefined ||
+      b.specialization !== undefined)
+  )
+    await processPendingTicketAssignments();
   res.json({ user: safeUser(u) });
 }
 
